@@ -15,10 +15,11 @@ def test_extract_page_text_removes_non_content_sections(monkeypatch):
         def raise_for_status(self):
             pass
 
-    def fake_get(url, timeout, follow_redirects):
+    def fake_get(url, timeout, follow_redirects, headers):
         assert url == "https://example.com"
         assert timeout == 10.0
         assert follow_redirects is True
+        assert "User-Agent" in headers
         return FakeResponse()
 
     monkeypatch.setattr(content.httpx, "get", fake_get)
