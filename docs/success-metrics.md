@@ -109,3 +109,11 @@ For each test run, record:
 - **Errors or failures:** Wikipedia and Britannica returned 403 errors; Brave returned 429 and Mojeek timed out.
 - **Execution time:** About 25 seconds.
 - **Improvements needed:** Check conclusion claims against cited evidence.
+### Run: 2026-12-12 — solar energy
+
+- **Sources collected:** Four sources; Wikipedia, Department of Energy, and National Geographic Society returned full page text (`200 OK`), while Britannica used its search snippet (`403 Forbidden`). Grokipedia was skipped.
+- **Report quality:** Included Summary, Key findings, Conclusion, Sources, and Limitations; concise and well-structured.
+- **Citation review:** All four sources (`[1]`–`[4]`) were cited accurately, with multi-source citations (`[1][2]`) used in Summary and Conclusion.
+- **Errors or failures:** Britannica returned `403 Forbidden` and fell back to its snippet without crashing.
+- **Execution time:** About 22 seconds.
+- **Improvements needed:** Test additional research topics and verify error-handling edge cases (failed searches and all-inaccessible sources).
