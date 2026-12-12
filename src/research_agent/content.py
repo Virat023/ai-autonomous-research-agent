@@ -1,4 +1,4 @@
-import httpx
+﻿import httpx
 from bs4 import BeautifulSoup
 
 from research_agent.settings import load_settings
@@ -24,7 +24,10 @@ def extract_page_text(url: str) -> str:
     response.raise_for_status()
 
     soup = BeautifulSoup(response.text, "html.parser")
-    for element in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+    for element in soup(
+        ["script", "style", "nav", "footer", "header", "noscript", "aside", "form"]
+    ):
         element.decompose()
 
-    return soup.get_text(" ", strip=True)
+    target = soup.find("article") or soup.find("main") or soup.body or soup
+    return target.get_text(" ", strip=True)

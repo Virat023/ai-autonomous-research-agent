@@ -117,3 +117,20 @@ For each test run, record:
 - **Errors or failures:** Britannica returned `403 Forbidden` and fell back to its snippet without crashing.
 - **Execution time:** About 22 seconds.
 - **Improvements needed:** Test additional research topics and verify error-handling edge cases (failed searches and all-inaccessible sources).
+### Run: 2026-12-12 — quantum computing
+
+- **Sources collected:** Three sources (Wikipedia, IBM, GeeksforGeeks), all returning full page text (`200 OK`); Grokipedia and a Bing ad redirect were skipped.
+- **Report quality:** Included Summary, Key findings, and Conclusion; concise and relevant.
+- **Citation review:** All factual claims cited `[1]` (Wikipedia). Additional sources `[2]` and `[3]` were listed but not cited.
+- **Errors or failures:** Wikipedia opensearch returned `429` inside search, handled without crashing.
+- **Execution time:** About 20 seconds.
+- **Improvements needed:** Clean page extraction boilerplate and add claim-to-source overlap checks.
+
+### Run: 2026-12-12 — natural language processing
+
+- **Sources collected:** Four sources (Wikipedia, GeeksforGeeks intro, IBM, GeeksforGeeks tutorial), all returning full page text (`200 OK`); Grokipedia was skipped.
+- **Report quality:** Included Summary, Key findings, and Conclusion; clear and accurate.
+- **Citation review:** Cited `[2]` and `[3]` with zero low-overlap warnings from the claim-to-source check.
+- **Errors or failures:** None; relative proxy URLs were filtered out cleanly.
+- **Execution time:** About 28 seconds.
+- **Improvements needed:** Consider limiting duplicate-domain results (e.g., two GeeksforGeeks pages) if stricter source diversity is needed.

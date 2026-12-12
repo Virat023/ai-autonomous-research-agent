@@ -63,3 +63,31 @@ def test_search_web_replaces_long_title_with_domain_and_deduplicates(monkeypatch
 def test_search_web_rejects_blank_query():
     with pytest.raises(ValueError, match="Search query cannot be blank."):
         search.search_web("   ")
+
+def test_search_web_skips_relative_and_invalid_urls(monkeypatch):
+    class FakeDDGS:
+        def text(self, query, max_results):
+            return [
+                {
+                    "title": "Relative proxy link",
+                    "href": "/go/v1/AR0zLTUHbq2hax2EXAEo",
+                    "body": "Broken relative link.",
+                },
+                {
+                    "title": "Valid source",
+                    "href": "https://example.com/nlp",
+                    "body": "Valid description.",
+                },
+            ]
+
+    monkeypatch.setattr(search, "DDGS", lambda: FakeDDGS())
+
+    results = search.search_web("natural language processing")
+
+    assert results == [
+        {
+            "title": "Valid source",
+            "url": "https://example.com/nlp",
+            "snippet": "Valid description.",
+        }
+    ]

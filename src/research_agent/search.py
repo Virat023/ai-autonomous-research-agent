@@ -1,4 +1,4 @@
-from urllib.parse import urlsplit
+﻿from urllib.parse import urlsplit
 
 from ddgs import DDGS
 
@@ -15,13 +15,16 @@ def search_web(query: str, max_results: int = 5) -> list[dict[str, str]]:
 
     for result in results:
         url = str(result.get("href") or "").strip()
-        if not url or url in seen_urls:
+        parsed = urlsplit(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            continue
+        if url in seen_urls:
             continue
         seen_urls.add(url)
 
         title = " ".join(str(result.get("title") or "").split())
         if not title or len(title) > 120:
-            title = urlsplit(url).netloc.removeprefix("www.") or url
+            title = parsed.netloc.removeprefix("www.") or url
 
         snippet = " ".join(str(result.get("body") or "").split())
 
