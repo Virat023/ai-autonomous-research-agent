@@ -52,6 +52,9 @@ def research_topic(topic: str) -> str:
         source_type = "page text" if page_text else "search snippet only"
         sources.append((title, url, source_text, source_type))
 
+    if not sources:
+        raise RuntimeError("No usable source content found.")
+
     source_material = "\n\n".join(
         f"[{index}] {title}\n"
         f"URL: {url}\n"
