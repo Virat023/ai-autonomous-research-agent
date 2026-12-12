@@ -42,17 +42,15 @@ def research_topic(topic: str) -> str:
             logger.warning("Could not extract %s: %s", url, error)
             page_text = ""
 
+        source_text = (page_text or snippet)[:1000]
+        if not source_text:
+            continue
+
         if not page_text:
             snippet_only_sources.append(title)
 
-
-        source_text = (page_text or snippet)[:1000]
-        if source_text:
-            source_type = "page text" if page_text else "search snippet only"
-            sources.append((title, url, source_text, source_type))
-
-    if not sources:
-        raise RuntimeError("No usable source content found.")
+        source_type = "page text" if page_text else "search snippet only"
+        sources.append((title, url, source_text, source_type))
 
     source_material = "\n\n".join(
         f"[{index}] {title}\n"

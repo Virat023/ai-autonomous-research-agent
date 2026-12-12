@@ -37,3 +37,36 @@ def test_research_topic_builds_report_with_source_citations(monkeypatch):
     assert "[1] Climate overview - https://example.com/climate" in report
     assert "Average temperatures are rising." in captured["prompt"]
     assert "climate change" in captured["prompt"]
+
+def test_research_topic_skips_empty_sources_from_limitations(monkeypatch):
+    monkeypatch.setattr(
+        research,
+        "search_web",
+        lambda query, max_results: [
+            {
+                "title": "Empty source",
+                "url": "https://example.com/empty",
+                "snippet": "",
+            },
+            {
+                "title": "Climate overview",
+                "url": "https://example.com/climate",
+                "snippet": "A short climate summary.",
+            },
+        ],
+    )
+    monkeypatch.setattr(research, "extract_page_text", lambda url: "")
+    monkeypatch.setattr(
+        research,
+        "generate_response",
+        lambda prompt: (
+            "## Summary\nA short climate summary [1].\n\n"
+            "## Key findings\n- A short climate summary [1].\n\n"
+            "## Conclusion\nThe snippet summarizes climate [1]."
+        ),
+    )
+
+    report = research.research_topic("climate change")
+
+    assert "Empty source" not in report
+    assert "search snippets were used instead: Climate overview." in report
