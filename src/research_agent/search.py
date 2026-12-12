@@ -3,28 +3,42 @@
 from ddgs import DDGS
 
 
+_BLOCKED_DOMAINS = ("grokipedia.com",)
+
+
+def _normalize_domain(netloc: str) -> str:
+    return netloc.removeprefix("www.").lower()
+
+
+def _is_unverified_url(url: str, domain: str) -> bool:
+    lowered = url.lower()
+    return any(blocked in domain for blocked in _BLOCKED_DOMAINS) or "bing.com/aclick" in lowered
+
+
 def search_web(query: str, max_results: int = 5) -> list[dict[str, str]]:
-    """Search the web and return cleaned titles, URLs, and descriptions."""
+    """Search the web and return cleaned, domain-diverse titles, URLs, and descriptions."""
     cleaned_query = query.strip()
     if not cleaned_query:
         raise ValueError("Search query cannot be blank.")
 
     results = DDGS().text(cleaned_query, max_results=max_results)
     cleaned_results = []
-    seen_urls = set()
+    seen_domains = set()
 
     for result in results:
         url = str(result.get("href") or "").strip()
         parsed = urlsplit(url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             continue
-        if url in seen_urls:
+
+        domain = _normalize_domain(parsed.netloc)
+        if _is_unverified_url(url, domain) or domain in seen_domains:
             continue
-        seen_urls.add(url)
+        seen_domains.add(domain)
 
         title = " ".join(str(result.get("title") or "").split())
         if not title or len(title) > 120:
-            title = parsed.netloc.removeprefix("www.") or url
+            title = domain or url
 
         snippet = " ".join(str(result.get("body") or "").split())
 

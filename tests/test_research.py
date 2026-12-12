@@ -10,7 +10,7 @@ def test_research_topic_builds_report_with_source_citations(monkeypatch):
         lambda query, max_results: [
             {
                 "title": "Climate overview",
-                "url": "https://example.com/climate",
+                "url": "https://second.example.com/climate",
                 "snippet": "A short climate summary.",
             }
         ],
@@ -34,7 +34,7 @@ def test_research_topic_builds_report_with_source_citations(monkeypatch):
     report = research.research_topic("  climate change  ")
 
     assert "Average temperatures are rising [1]." in report
-    assert "[1] Climate overview - https://example.com/climate" in report
+    assert "[1] Climate overview - https://second.example.com/climate" in report
     assert "Average temperatures are rising." in captured["prompt"]
     assert "climate change" in captured["prompt"]
 
@@ -50,7 +50,7 @@ def test_research_topic_skips_empty_sources_from_limitations(monkeypatch):
             },
             {
                 "title": "Climate overview",
-                "url": "https://example.com/climate",
+                "url": "https://second.example.com/climate",
                 "snippet": "A short climate summary.",
             },
         ],
@@ -97,3 +97,53 @@ def test_research_topic_raises_when_no_usable_source_content(monkeypatch):
 
     with pytest.raises(RuntimeError, match="No usable source content found."):
         research.research_topic("solar energy")    
+
+def test_research_topic_plans_subqueries_and_merges_unique_domains(monkeypatch):
+    seen_queries = []
+
+    def fake_search(query, max_results):
+        seen_queries.append(query)
+        if query == "battery recycling":
+            return [
+                {
+                    "title": "Overview",
+                    "url": "https://example.org/overview",
+                    "snippet": "Battery recycling recovers lithium.",
+                }
+            ]
+        return [
+            {
+                "title": "Duplicate domain",
+                "url": "https://www.example.org/dup",
+                "snippet": "Should be skipped.",
+            },
+            {
+                "title": "Challenges",
+                "url": "https://second.org/challenges",
+                "snippet": "Hydrometallurgical recovery faces cost challenges.",
+            },
+        ]
+
+    def fake_generate(prompt):
+        if "short, distinct web search queries" in prompt:
+            return "1. battery recycling challenges\n2. battery recycling applications"
+        return (
+            "## Summary\nBattery recycling recovers lithium [1].\n\n"
+            "## Key findings\n- Hydrometallurgical recovery faces cost challenges [2].\n\n"
+            "## Conclusion\nBattery recycling recovers materials despite cost challenges [1][2]."
+        )
+
+    monkeypatch.setattr(research, "search_web", fake_search)
+    monkeypatch.setattr(research, "extract_page_text", lambda url: "")
+    monkeypatch.setattr(research, "generate_response", fake_generate)
+
+    report = research.research_topic("battery recycling")
+
+    assert seen_queries == [
+        "battery recycling",
+        "battery recycling challenges",
+        "battery recycling applications",
+    ]
+    assert "[1] Overview - https://example.org/overview" in report
+    assert "[2] Challenges - https://second.org/challenges" in report
+    assert "Duplicate domain" not in report

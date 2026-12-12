@@ -91,3 +91,52 @@ def test_search_web_skips_relative_and_invalid_urls(monkeypatch):
             "snippet": "Valid description.",
         }
     ]
+
+
+def test_search_web_deduplicates_by_domain_and_filters_unverified(monkeypatch):
+    class FakeDDGS:
+        def text(self, query, max_results):
+            return [
+                {
+                    "title": "Blocked wiki",
+                    "href": "https://grokipedia.com/page/NLP",
+                    "body": "Skip this.",
+                },
+                {
+                    "title": "Ad link",
+                    "href": "https://www.bing.com/aclick?u=abc",
+                    "body": "Skip ad.",
+                },
+                {
+                    "title": "GFG Intro",
+                    "href": "https://www.geeksforgeeks.org/nlp/intro/",
+                    "body": "First GFG page.",
+                },
+                {
+                    "title": "GFG Tutorial",
+                    "href": "https://geeksforgeeks.org/nlp/tutorial/",
+                    "body": "Second GFG page.",
+                },
+                {
+                    "title": "IBM NLP",
+                    "href": "https://www.ibm.com/think/topics/nlp",
+                    "body": "IBM overview.",
+                },
+            ]
+
+    monkeypatch.setattr(search, "DDGS", lambda: FakeDDGS())
+
+    results = search.search_web("nlp")
+
+    assert results == [
+        {
+            "title": "GFG Intro",
+            "url": "https://www.geeksforgeeks.org/nlp/intro/",
+            "snippet": "First GFG page.",
+        },
+        {
+            "title": "IBM NLP",
+            "url": "https://www.ibm.com/think/topics/nlp",
+            "snippet": "IBM overview.",
+        },
+    ]

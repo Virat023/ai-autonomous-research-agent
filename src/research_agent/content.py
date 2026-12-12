@@ -30,4 +30,13 @@ def extract_page_text(url: str) -> str:
         element.decompose()
 
     target = soup.find("article") or soup.find("main") or soup.body or soup
+    paragraphs = [p.get_text(" ", strip=True) for p in target.find_all("p")]
+    paragraph_text = " ".join(text for text in paragraphs if text)
+    if len(paragraph_text) >= 150:
+        blocks = [
+            el.get_text(" ", strip=True)
+            for el in target.find_all(["h1", "h2", "h3", "p"])
+        ]
+        return " ".join(block for block in blocks if block)
+
     return target.get_text(" ", strip=True)

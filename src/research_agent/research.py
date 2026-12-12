@@ -1,5 +1,6 @@
 ﻿import logging
 import re
+from urllib.parse import urlsplit
 
 from research_agent.content import extract_page_text
 from research_agent.llm import generate_response
@@ -56,6 +57,37 @@ def _content_words(text: str) -> set[str]:
     }
 
 
+def plan_subqueries(topic: str, max_subqueries: int = 2) -> list[str]:
+    """Generate focused follow-up search queries for a topic, keeping the main topic first."""
+    queries = [topic]
+    seen = {topic.lower()}
+    prompt = (
+        f"Topic: {topic}\n\n"
+        f"Generate {max_subqueries} short, distinct web search queries to research "
+        "key aspects of this topic (such as applications, mechanisms, or limitations). "
+        "Return one plain search query per line with no numbering, bullets, or quotes."
+    )
+    try:
+        raw = generate_response(prompt)
+    except Exception as error:
+        logger.warning("Sub-query planning failed for %s: %s", topic, error)
+        return queries
+
+    for line in raw.splitlines():
+        cleaned = re.sub(r"^[\d\.\)\-\*\s\"']+|[\"']+$", "", line).strip()
+        if not cleaned or cleaned.startswith("#") or len(cleaned) > 100:
+            continue
+        lowered = cleaned.lower()
+        if lowered in seen:
+            continue
+        seen.add(lowered)
+        queries.append(cleaned)
+        if len(queries) >= 1 + max_subqueries:
+            break
+
+    return queries
+
+
 def find_unsupported_citations(
     findings: str,
     sources: list[tuple[str, str, str, str]],
@@ -85,13 +117,39 @@ def find_unsupported_citations(
     return warnings
 
 
+def _collect_search_results(queries: list[str], max_results: int) -> list[dict[str, str]]:
+    """Run search across planned queries and deduplicate by domain."""
+    combined = []
+    seen_domains = set()
+
+    for query in queries:
+        try:
+            batch = search_web(query, max_results=max_results)
+        except Exception as error:
+            logger.warning("Search failed for query %r: %s", query, error)
+            continue
+
+        for result in batch:
+            url = result.get("url", "").strip()
+            domain = urlsplit(url).netloc.removeprefix("www.").lower()
+            if not url or not domain or domain in seen_domains:
+                continue
+            seen_domains.add(domain)
+            combined.append(result)
+            if len(combined) >= max_results:
+                return combined
+
+    return combined
+
+
 def research_topic(topic: str) -> str:
     """Research a topic and return a Markdown report with source links."""
     cleaned_topic = validate_topic(topic)
-    results = search_web(
-        cleaned_topic,
-        max_results=load_settings().search_max_results,
-    )
+    max_results = load_settings().search_max_results
+    queries = plan_subqueries(cleaned_topic)
+    logger.info("Planned research queries: %s", queries)
+
+    results = _collect_search_results(queries, max_results=max_results)
     if not results:
         raise RuntimeError("No search results found.")
 
@@ -116,7 +174,7 @@ def research_topic(topic: str) -> str:
             logger.warning("Could not extract %s: %s", url, error)
             page_text = ""
 
-        source_text = (page_text or snippet)[:1000]
+        source_text = (page_text or snippet)[:2000]
         if not source_text:
             continue
 
