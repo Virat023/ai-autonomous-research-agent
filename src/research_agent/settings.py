@@ -1,4 +1,4 @@
-import os
+﻿import os
 from dataclasses import dataclass
 
 
@@ -6,6 +6,7 @@ from dataclasses import dataclass
 class Settings:
     search_max_results: int
     page_fetch_timeout_seconds: float
+    model: str = "qwen3:1.7b"
 
 
 def load_settings() -> Settings:
@@ -14,4 +15,5 @@ def load_settings() -> Settings:
         page_fetch_timeout_seconds=float(
             os.getenv("RESEARCH_AGENT_PAGE_FETCH_TIMEOUT_SECONDS", "10")
         ),
+        model=os.getenv("RESEARCH_AGENT_MODEL", "qwen3:1.7b").strip() or "qwen3:1.7b",
     )

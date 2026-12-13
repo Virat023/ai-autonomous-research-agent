@@ -71,6 +71,7 @@ def test_research_topic_skips_empty_sources_from_limitations(monkeypatch):
     assert "Empty source" not in report
     assert "search snippets were used instead: Climate overview." in report
 def test_research_topic_raises_when_search_returns_no_results(monkeypatch):
+    monkeypatch.setattr(research, "plan_subqueries", lambda topic: [topic])
     monkeypatch.setattr(research, "search_web", lambda query, max_results: [])
 
     with pytest.raises(RuntimeError, match="No search results found."):
@@ -93,6 +94,7 @@ def test_research_topic_raises_when_no_usable_source_content(monkeypatch):
     def failing_extract(url):
         raise RuntimeError("403 Forbidden")
 
+    monkeypatch.setattr(research, "plan_subqueries", lambda topic: [topic])
     monkeypatch.setattr(research, "extract_page_text", failing_extract)
 
     with pytest.raises(RuntimeError, match="No usable source content found."):

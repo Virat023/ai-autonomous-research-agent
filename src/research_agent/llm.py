@@ -1,17 +1,21 @@
-import ollama
+﻿import ollama
+
+from research_agent.settings import load_settings
 
 
 DEFAULT_MODEL = "qwen3:1.7b"
 
 
-def generate_response(prompt: str, model: str = DEFAULT_MODEL) -> str:
+def generate_response(prompt: str, model: str | None = None) -> str:
     """Send a prompt to the local Ollama model and return its response."""
     cleaned_prompt = prompt.strip()
     if not cleaned_prompt:
         raise ValueError("Prompt cannot be blank.")
 
+    selected_model = (model or load_settings().model).strip() or DEFAULT_MODEL
+
     response = ollama.chat(
-        model=model,
+        model=selected_model,
         messages=[
             {
                 "role": "system",

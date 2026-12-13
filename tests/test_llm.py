@@ -1,4 +1,4 @@
-from types import SimpleNamespace
+﻿from types import SimpleNamespace
 
 import pytest
 
@@ -14,6 +14,7 @@ def test_generate_response_returns_trimmed_model_response(monkeypatch):
             message=SimpleNamespace(content="  Local answer. \n")
         )
 
+    monkeypatch.delenv("RESEARCH_AGENT_MODEL", raising=False)
     monkeypatch.setattr(llm.ollama, "chat", fake_chat)
 
     result = llm.generate_response("  Explain solar energy.  ")
@@ -43,3 +44,19 @@ def test_generate_response_returns_trimmed_model_response(monkeypatch):
 def test_generate_response_rejects_blank_prompt():
     with pytest.raises(ValueError, match="Prompt cannot be blank."):
         llm.generate_response("   ")
+
+
+def test_generate_response_uses_configured_model(monkeypatch):
+    captured = {}
+
+    def fake_chat(**kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(message=SimpleNamespace(content="Answer."))
+
+    monkeypatch.setenv("RESEARCH_AGENT_MODEL", "qwen3:4b")
+    monkeypatch.setattr(llm.ollama, "chat", fake_chat)
+
+    result = llm.generate_response("Explain solar energy.")
+
+    assert result == "Answer."
+    assert captured["model"] == "qwen3:4b"

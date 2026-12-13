@@ -1,4 +1,4 @@
-from research_agent import cli
+﻿from research_agent import cli
 
 
 def test_main_prompts_for_topic_and_saves_report(monkeypatch, capsys, tmp_path):
@@ -8,6 +8,7 @@ def test_main_prompts_for_topic_and_saves_report(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr("builtins.input", lambda _: "  climate change  ")
     monkeypatch.setattr(cli, "research_topic", lambda topic: report)
     monkeypatch.setattr(cli, "REPORTS_DIR", tmp_path)
+    monkeypatch.delenv("RESEARCH_AGENT_MODEL", raising=False)
 
     cli.main([])
 
@@ -31,6 +32,7 @@ def test_main_uses_topic_argument_and_saves_report(monkeypatch, capsys, tmp_path
     monkeypatch.setattr(cli, "configure_logging", lambda: None)
     monkeypatch.setattr(cli, "research_topic", fake_research_topic)
     monkeypatch.setattr(cli, "REPORTS_DIR", tmp_path)
+    monkeypatch.delenv("RESEARCH_AGENT_MODEL", raising=False)
 
     cli.main(["solar", "energy"])
 
@@ -63,3 +65,16 @@ def test_main_supports_max_results_and_output_flags(monkeypatch, capsys, tmp_pat
 
     assert output_file.read_text(encoding="utf-8") == report
     assert f"Saved report: {output_file}" in capsys.readouterr().out
+
+
+def test_main_sets_model_env_var(monkeypatch, tmp_path):
+    report = "# Research Report: solar energy\n\nA finding [1]."
+    monkeypatch.setattr(cli, "configure_logging", lambda: None)
+    monkeypatch.setattr(cli, "research_topic", lambda topic: report)
+    monkeypatch.setattr(cli, "REPORTS_DIR", tmp_path)
+    monkeypatch.delenv("RESEARCH_AGENT_MODEL", raising=False)
+
+    cli.main(["--model", "qwen3:4b", "solar", "energy"])
+
+    import os
+    assert os.environ["RESEARCH_AGENT_MODEL"] == "qwen3:4b"

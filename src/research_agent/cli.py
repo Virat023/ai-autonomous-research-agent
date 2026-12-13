@@ -46,6 +46,12 @@ def main(argv: list[str] | None = None) -> None:
         help="Maximum number of unique-domain sources to collect.",
     )
     parser.add_argument(
+        "--model",
+        type=str,
+        default=None,
+        help="Local Ollama model name (defaults to RESEARCH_AGENT_MODEL or qwen3:1.7b).",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=None,
@@ -58,6 +64,13 @@ def main(argv: list[str] | None = None) -> None:
             print("Error: --max-results must be at least 1.")
             return
         os.environ["RESEARCH_AGENT_SEARCH_MAX_RESULTS"] = str(args.max_results)
+
+    if args.model is not None:
+        cleaned_model = args.model.strip()
+        if not cleaned_model:
+            print("Error: --model cannot be blank.")
+            return
+        os.environ["RESEARCH_AGENT_MODEL"] = cleaned_model
 
     topic = " ".join(args.topic).strip()
     if not topic:

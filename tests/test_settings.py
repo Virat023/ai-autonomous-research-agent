@@ -19,3 +19,11 @@ def test_load_settings_reads_environment_variables(monkeypatch):
 
     assert settings.search_max_results == 3
     assert settings.page_fetch_timeout_seconds == 4.5
+
+
+def test_load_settings_reads_model_override(monkeypatch):
+    monkeypatch.setenv("RESEARCH_AGENT_MODEL", "qwen3:4b")
+
+    settings = load_settings()
+
+    assert settings.model == "qwen3:4b"
