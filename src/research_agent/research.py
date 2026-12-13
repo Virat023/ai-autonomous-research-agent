@@ -92,7 +92,7 @@ def plan_subqueries(topic: str, max_subqueries: int = 2) -> list[str]:
         f"Topic: {topic}\n\n"
         f"Generate {max_subqueries} short, distinct web search queries to research "
         "key aspects of this topic (such as applications, mechanisms, or limitations). "
-        "Return one plain search query per line with no numbering, bullets, or quotes."
+        "Keep each query to 3 to 5 keywords with no question marks, numbering, bullets, or quotes."
     )
     try:
         raw = generate_response(prompt)
@@ -330,3 +330,8 @@ def research_topic(topic: str, verify: bool = False) -> str:
         f"## Sources\n\n{source_list}"
         f"{limitations}"
     )
+
+
+
+
+

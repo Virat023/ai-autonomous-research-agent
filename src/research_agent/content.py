@@ -1,4 +1,6 @@
-﻿import httpx
+﻿import re
+
+import httpx
 from bs4 import BeautifulSoup
 
 from research_agent.settings import load_settings
@@ -37,6 +39,8 @@ def extract_page_text(url: str) -> str:
             el.get_text(" ", strip=True)
             for el in target.find_all(["h1", "h2", "h3", "p"])
         ]
-        return " ".join(block for block in blocks if block)
+        raw_text = " ".join(block for block in blocks if block)
+    else:
+        raw_text = target.get_text(" ", strip=True)
 
-    return target.get_text(" ", strip=True)
+    return re.sub(r"\s*\[\d+\]", "", raw_text)
