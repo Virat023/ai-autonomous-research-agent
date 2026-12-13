@@ -1,69 +1,61 @@
 ﻿# AI Autonomous Research & Analyst Agent
 
-A local-first Python CLI agent that decomposes a research topic into sub-queries, gathers domain-diverse web sources concurrently, ranks relevant article passages, and synthesizes a cited Markdown report using a local LLM (`Ollama`).
+A local-first AI research assistant built in Python with [Ollama](https://ollama.com/), `ddgs` web search, and a [Streamlit](https://streamlit.io/) web interface. Given a topic, it plans complementary search queries, gathers domain-diverse web sources, extracts and ranks relevant passages concurrently, and generates a citation-linked Markdown report.
+
+> **Scope note:** This tool is an exploratory research assistant rather than a fact-guaranteeing oracle. Bot-protected pages (`403 Forbidden`) fall back to search snippets, and compact local models (`qwen3:1.7b`) can occasionally miss nuances—always review cited sources directly for critical work.
 
 ## Key Features
 
-- **Multi-step query planning:** Expands a topic into focused keyword sub-queries to cover mechanisms, applications, and limitations.
-- **Concurrent retrieval & URL hygiene:** Fetches candidate pages in parallel (`ThreadPoolExecutor`), filters unverified/ad links and broken relative proxy URLs, and deduplicates results by domain.
-- **Passage ranking & clean extraction:** Extracts `<article>` / `<main>` paragraphs (stripping scraped footnotes), ranks ~450-character chunks by query relevance, and falls back to search snippets when pages block scraping (`403`).
-- **Citation & grounding checks:** Validates required report sections (`Summary`, `Key findings`, `Conclusion`), verifies `[n]` citation indices, flags low keyword-overlap claims, and supports an optional `--verify` LLM audit pass.
-- **Local-first & reproducible:** Runs on `Ollama` (`qwen3:1.7b` default, configurable via `--model`) with zero paid API keys and includes an automated multi-topic benchmark (`research_agent.eval`).
+- **Multi-Step Query Planning:** Decomposes a topic into focused search queries via `plan_subqueries` and deduplicates results by domain.
+- **Concurrent Extraction & Chunk Ranking:** Fetches pages in parallel (`ThreadPoolExecutor`), cleans `<article>`/`<main>` content, strips scraped `[n]` footnotes, and ranks ~450-character passages (`select_relevant_excerpts`) up to 2,000 characters per source.
+- **Citation & Grounding Checks:** Validates report structure (`Summary`, `Key findings`, `Conclusion`, `Sources`), strips out-of-range `[n]` citations, flags low lexical overlap (`find_unsupported_citations`), and supports an optional `--verify` LLM claim-checking pass.
+- **CLI & Streamlit Web UI:** Run from the terminal (`research-agent`) or interactively in the browser (`app.py`) with selectable Ollama models (`--model` / `RESEARCH_AGENT_MODEL`) and one-click Markdown download.
 
-## Architecture
+## Quick Start
 
-~~~mermaid
-flowchart LR
-    A["Topic (CLI / Prompt)"] --> B["Sub-Query Planner (Ollama)"]
-    B --> C["Web Search (ddgs) + Domain Dedup"]
-    C --> D["Concurrent Extraction + Passage Ranking"]
-    D --> E["Report Synthesis (Ollama)"]
-    E --> F["Citation, Overlap & --verify Checks"]
-    F --> G["Markdown Report (reports/)"]
+### 1. Install Dependencies
+~~~powershell
+uv sync
 ~~~
 
-## Setup
-
-1. **Install dependencies** with [`uv`](https://docs.astral.sh/uv/):
-   ~~~powershell
-   uv sync
-   ~~~
-2. **Pull the local model** in [Ollama](https://ollama.com/):
-   ~~~powershell
-   ollama pull qwen3:1.7b
-   ~~~
-
-## Usage
-
-Run a research query (or omit the topic to be prompted interactively):
-
+### 2. Run via CLI
 ~~~powershell
 uv run research-agent "quantum computing"
+uv run research-agent "quantum computing" --max-results 5 --model qwen3:1.7b --verify --output reports/quantum.md
 ~~~
 
-Optional CLI flags (`--max-results`, `--model`, `--verify`, `--output`):
-
+### 3. Run the Streamlit Web UI
 ~~~powershell
-uv run research-agent "electric vehicle battery recycling" --max-results 4 --model qwen3:1.7b --verify --output reports\ev-batteries.md
+uv run streamlit run app.py
 ~~~
 
-Run tests or the multi-topic evaluation benchmark:
+## Testing & Evaluation
+
+Run the offline unit test suite (**34 tests** across 11 test modules using `monkeypatch` mocks):
 
 ~~~powershell
 uv run pytest
+~~~
+
+Run the live multi-topic benchmark:
+
+~~~powershell
 uv run python -m research_agent.eval
 ~~~
 
-## Benchmark Results (`qwen3:1.7b`, CPU)
+### Latest Benchmark Results (`qwen3:1.7b` on CPU)
 
 | Topic | Status | Time (s) | Sources | Cited | Unique Domains | Low Overlap |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
-| solar energy | ok | 40.4 | 3 | 3 | 3 | no |
-| quantum computing | ok | 51.3 | 5 | 3 | 5 | no |
-| electric vehicle battery recycling | ok | 56.1 | 4 | 3 | 4 | no |
+| solar energy | ok | 41.7 | 4 | 2 | 4 | no |
+| quantum computing | ok | 33.7 | 3 | 2 | 3 | no |
+| electric vehicle battery recycling | ok | 32.1 | 4 | 4 | 4 | no |
 
-## Environment Variables
+- **Topic selection:** The three topics in `src/research_agent/eval.py` span distinct STEM and sustainability domains to test query decomposition and cross-domain retrieval.
+- **How `Low Overlap` is measured:** `find_unsupported_citations` in `src/research_agent/research.py` checks stopword-filtered keyword overlap between each cited statement and its referenced source excerpt (`no` means all cited statements met the overlap threshold).
 
-- `RESEARCH_AGENT_MODEL` (default: `qwen3:1.7b`)
-- `RESEARCH_AGENT_SEARCH_MAX_RESULTS` (default: `5`)
-- `RESEARCH_AGENT_PAGE_FETCH_TIMEOUT_SECONDS` (default: `10`)
+## Known Limitations & Conclusion
+
+- **Bot-protected & dynamic sites:** Static `httpx` requests receive `403 Forbidden` on sites such as Britannica, MDPI, and ScienceDirect (handled via search-snippet fallback) and cannot render JavaScript SPAs.
+- **Context budget & rate limits:** Source excerpts are capped at 2,000 characters for fast CPU inference, and rapid back-to-back `ddgs` queries can trigger transient search timeouts or `429` rate limits.
+- **Conclusion:** Together, the CLI, Streamlit UI, 34-test suite, and evaluation runner provide a reproducible, zero-API-cost workflow for local-first web research and cited Markdown synthesis.
