@@ -9,6 +9,7 @@ dependencies = [
     "ddgs>=9.16.0",
     "httpx>=0.28.1",
     "ollama>=0.6.3",
+    "streamlit>=1.68.0",
 ]
 
 [build-system]
