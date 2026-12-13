@@ -58,6 +58,60 @@ def _content_words(text: str) -> set[str]:
     }
 
 
+def select_relevant_excerpts(
+    text: str,
+    queries: list[str],
+    max_chars: int = 2000,
+    chunk_size: int = 450,
+) -> str:
+    """Select the highest-scoring chunks of text for the given queries up to max_chars."""
+    cleaned = text.strip()
+    if len(cleaned) <= max_chars:
+        return cleaned
+
+    words = cleaned.split()
+    chunks = []
+    current_words = []
+    current_len = 0
+
+    for word in words:
+        added_len = len(word) + (1 if current_words else 0)
+        if current_words and current_len + added_len > chunk_size:
+            chunks.append(" ".join(current_words))
+            current_words = [word]
+            current_len = len(word)
+        else:
+            current_words.append(word)
+            current_len += added_len
+
+    if current_words:
+        chunks.append(" ".join(current_words))
+
+    query_words = _content_words(" ".join(queries))
+    scored = [
+        (len(_content_words(chunk) & query_words), -index, index, chunk)
+        for index, chunk in enumerate(chunks)
+    ]
+    scored.sort(reverse=True)
+
+    selected = []
+    total_len = 0
+    separator_len = 5  # len("\n...\n")
+
+    for _, _, index, chunk in scored:
+        added = len(chunk) + (separator_len if selected else 0)
+        if selected and total_len + added > max_chars:
+            continue
+        if not selected and len(chunk) > max_chars:
+            selected.append((index, chunk[:max_chars]))
+            break
+        selected.append((index, chunk))
+        total_len += added
+
+    selected.sort(key=lambda item: item[0])
+    return "\n...\n".join(chunk for _, chunk in selected)
+
+
 def plan_subqueries(topic: str, max_subqueries: int = 2) -> list[str]:
     """Generate focused follow-up search queries for a topic, keeping the main topic first."""
     queries = [topic]
@@ -190,10 +244,11 @@ def research_topic(topic: str) -> str:
     sources = []
     snippet_only_sources = []
     for (title, url, snippet), page_text in zip(candidates, extracted_texts):
-        source_text = (page_text or snippet)[:2000]
-        if not source_text:
+        raw_text = page_text or snippet
+        if not raw_text:
             continue
 
+        source_text = select_relevant_excerpts(raw_text, queries, max_chars=2000)
         if not page_text:
             snippet_only_sources.append(title)
 

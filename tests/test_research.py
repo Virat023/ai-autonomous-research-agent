@@ -149,3 +149,19 @@ def test_research_topic_plans_subqueries_and_merges_unique_domains(monkeypatch):
     assert "[1] Overview - https://example.org/overview" in report
     assert "[2] Challenges - https://second.org/challenges" in report
     assert "Duplicate domain" not in report
+
+
+def test_select_relevant_excerpts_surfaces_deep_relevant_passages():
+    filler = "Official banner notice for navigation and site policy details. " * 20
+    relevant = "Lithium-ion battery recycling recovers cobalt, nickel, and lithium through hydrometallurgical processing."
+    long_text = f"{filler}{relevant} {filler}"
+
+    excerpt = research.select_relevant_excerpts(
+        long_text,
+        ["battery recycling", "lithium cobalt recovery"],
+        max_chars=400,
+        chunk_size=180,
+    )
+
+    assert "hydrometallurgical processing" in excerpt
+    assert len(excerpt) <= 400
