@@ -51,3 +51,15 @@ def test_main_displays_error_for_blank_topic(monkeypatch, capsys):
     cli.main([])
 
     assert capsys.readouterr().out.strip() == "Error: Topic cannot be blank."
+
+def test_main_supports_max_results_and_output_flags(monkeypatch, capsys, tmp_path):
+    report = "# Research Report: solar energy\n\nA finding [1]."
+    output_file = tmp_path / "custom" / "solar.md"
+
+    monkeypatch.setattr(cli, "configure_logging", lambda: None)
+    monkeypatch.setattr(cli, "research_topic", lambda topic: report)
+
+    cli.main(["--max-results", "3", "--output", str(output_file), "solar", "energy"])
+
+    assert output_file.read_text(encoding="utf-8") == report
+    assert f"Saved report: {output_file}" in capsys.readouterr().out

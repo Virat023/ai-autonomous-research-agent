@@ -1,4 +1,5 @@
-import argparse
+﻿import argparse
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -10,8 +11,13 @@ from research_agent.research import research_topic
 REPORTS_DIR = Path("reports")
 
 
-def save_report(topic: str, report: str) -> Path:
-    """Save a report as a timestamped Markdown file."""
+def save_report(topic: str, report: str, output_path: Path | None = None) -> Path:
+    """Save a report to output_path or as a timestamped Markdown file in REPORTS_DIR."""
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(report, encoding="utf-8")
+        return output_path
+
     topic_slug = re.sub(r"[^a-z0-9]+", "-", topic.strip().lower()).strip("-")
     topic_slug = topic_slug or "research"
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -33,7 +39,25 @@ def main(argv: list[str] | None = None) -> None:
         nargs="*",
         help="Research topic. If omitted, you'll be prompted.",
     )
+    parser.add_argument(
+        "--max-results",
+        type=int,
+        default=None,
+        help="Maximum number of unique-domain sources to collect.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional file path to save the Markdown report.",
+    )
     args = parser.parse_args(argv)
+
+    if args.max_results is not None:
+        if args.max_results < 1:
+            print("Error: --max-results must be at least 1.")
+            return
+        os.environ["RESEARCH_AGENT_SEARCH_MAX_RESULTS"] = str(args.max_results)
 
     topic = " ".join(args.topic).strip()
     if not topic:
@@ -51,7 +75,7 @@ def main(argv: list[str] | None = None) -> None:
     print(report)
 
     try:
-        report_path = save_report(topic, report)
+        report_path = save_report(topic, report, output_path=args.output)
     except OSError as error:
         print(f"Could not save report: {error}")
     else:

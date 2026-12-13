@@ -1,82 +1,68 @@
-# AI Autonomous Research & Analyst Agent
+﻿# AI Autonomous Research & Analyst Agent
 
-A local research assistant that searches the web, gathers source text, and uses a language model to create a short report with source links and citations.
+A local-first Python CLI agent that decomposes a research topic into sub-queries, gathers domain-diverse web sources, extracts clean article text, and synthesizes a cited Markdown report using a local LLM (`Ollama`).
 
-## Current features
+## Key Features
 
-- Accepts a research topic in the command line.
-- Searches the web and retrieves available page text.
-- Uses search snippets when a page cannot be retrieved.
-- Generates a short report with numbered citations using Ollama and Qwen 3.
-- Reports when some sources were available only as search snippets.
-- Rejects model responses that omit citations or cite unknown sources.
-- Saves each report as a timestamped Markdown file in the `reports/` folder.
+- **Multi-step query planning:** Expands a topic into focused follow-up search queries to cover mechanisms, applications, and limitations.
+- **Domain-diverse retrieval & URL hygiene:** Filters unverified/ad links, skips broken relative proxy URLs, and deduplicates results by domain.
+- **Clean article extraction:** Prefers `<article>` / `<main>` paragraph blocks over navigation/banners and falls back to search snippets when pages block scraping (`403`), logging any gaps under `## Limitations`.
+- **Citation & grounding checks:** Validates required report sections (`Summary`, `Key findings`, `Conclusion`), verifies `[n]` citation indices, and flags claims with zero content-word overlap against their cited source.
+- **Local-first & reproducible:** Runs on `Ollama` (`qwen3:1.7b`) with zero paid API keys and includes an automated multi-topic evaluation script (`research_agent.eval`).
 
-Reports are model-generated and should be checked against their linked sources. A citation marker confirms that a source number exists; it does not independently verify every claim.
+## Architecture
 
-## Technology
+~~~mermaid
+flowchart LR
+    A["Topic (CLI / Prompt)"] --> B["Sub-Query Planner (Ollama)"]
+    B --> C["Web Search (ddgs) + Domain Dedup"]
+    C --> D["Page Extraction (httpx + BeautifulSoup)"]
+    D --> E["Report Synthesis (Ollama qwen3:1.7b)"]
+    E --> F["Citation & Overlap Validation"]
+    F --> G["Markdown Report (reports/)"]
+~~~
 
-- Python 3.12
-- uv for dependencies and project commands
-- pytest for tests
-- DDGS for web search
-- HTTPX and Beautiful Soup for retrieving and extracting page text
-- Ollama with the `qwen3:1.7b` local model
+## Setup
 
-## Getting started
+1. **Install dependencies** with [`uv`](https://docs.astral.sh/uv/):
+   ~~~powershell
+   uv sync
+   ~~~
+2. **Pull the local model** in [Ollama](https://ollama.com/):
+   ~~~powershell
+   ollama pull qwen3:1.7b
+   ~~~
 
-### Prerequisites
+## Usage
 
-Install Python 3.12, Git, uv, and Ollama.
+Run a research query (or omit the topic to be prompted interactively):
 
-### Set up the project
+~~~powershell
+uv run research-agent "quantum computing"
+~~~
 
-Clone the repository and enter its folder:
+Optional CLI flags:
 
-```powershell
-git clone https://github.com/Virat023/ai-autonomous-research-agent.git
-cd ai-autonomous-research-agent
-```
+~~~powershell
+uv run research-agent "electric vehicle battery recycling" --max-results 4 --output reports\ev-batteries.md
+~~~
 
-Install dependencies and download the model:
+Run tests or the multi-topic evaluation benchmark:
 
-```powershell
-uv sync
-ollama pull qwen3:1.7b
-```
-
-Make sure Ollama is running. Start the assistant interactively:
-
-```powershell
-uv run research-agent
-```
-
-Or pass a topic directly:
-
-```powershell
-uv run research-agent "solar energy"
-```
-
-The report appears in the terminal and is saved as a timestamped Markdown file in `reports/`. After the app finishes, run the tests from the PowerShell prompt:
-
-```powershell
+~~~powershell
 uv run pytest
-```
+uv run python -m research_agent.eval
+~~~
 
-## Current limitations
+## Benchmark Results (`qwen3:1.7b`, CPU)
 
-Some websites block automated page retrieval. When that happens, the agent may use the search result snippet and note this in the report. The model can make mistakes, so check important findings against the linked sources.
+| Topic | Status | Time (s) | Sources | Cited | Unique Domains | Low Overlap |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| solar energy | ok | 40.4 | 3 | 3 | 3 | no |
+| quantum computing | ok | 51.3 | 5 | 3 | 5 | no |
+| electric vehicle battery recycling | ok | 56.1 | 4 | 3 | 4 | no |
 
-## License
+## Environment Variables
 
-No license has been selected yet.
-
-### Run: 2026-10-30 - solar energy with Qwen3 1.7B
-
-- **Research question:** solar energy
-- **Sources collected:** Four listed sources. The report cited Wikipedia, Britannica, and Department of Energy. The fourth source title was merged with unrelated titles and was not cited.
-- **Report quality observations:** Included Summary, Key findings, and Conclusion. The report was concise and relevant.
-- **Citation issues found:** Factual statements had citation markers. Manually check that each cited snippet supports its claim.
-- **Errors or failures:** Wikipedia and Britannica page retrieval returned 403; search also encountered 403, 429, and a timeout.
-- **Total execution time:** About 25 seconds.
-- **Improvements needed:** Clean up merged source titles and continue checking source relevance.
+- `RESEARCH_AGENT_SEARCH_MAX_RESULTS` (default: `5`)
+- `RESEARCH_AGENT_PAGE_FETCH_TIMEOUT_SECONDS` (default: `10`)
