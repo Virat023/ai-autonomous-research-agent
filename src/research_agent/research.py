@@ -1,4 +1,5 @@
-﻿import logging
+﻿from concurrent.futures import ThreadPoolExecutor
+import logging
 import re
 from urllib.parse import urlsplit
 
@@ -74,7 +75,7 @@ def plan_subqueries(topic: str, max_subqueries: int = 2) -> list[str]:
         return queries
 
     for line in raw.splitlines():
-        cleaned = re.sub(r"^[\d\.\)\-\*\s\"']+|[\"']+$", "", line).strip()
+        cleaned = re.sub(r"^[\d\.\)\-\*\s\"']+|\s*\[\d+\]\s*$|[\"']+$", "", line).strip()
         if not cleaned or cleaned.startswith("#") or len(cleaned) > 100:
             continue
         lowered = cleaned.lower()
@@ -142,6 +143,23 @@ def _collect_search_results(queries: list[str], max_results: int) -> list[dict[s
     return combined
 
 
+def _safe_extract_page(url: str) -> str:
+    try:
+        return extract_page_text(url).strip()
+    except Exception as error:
+        logger.warning("Could not extract %s: %s", url, error)
+        return ""
+
+
+def _extract_pages_concurrently(urls: list[str]) -> list[str]:
+    if not urls:
+        return []
+    if len(urls) == 1:
+        return [_safe_extract_page(urls[0])]
+    with ThreadPoolExecutor(max_workers=min(5, len(urls))) as executor:
+        return list(executor.map(_safe_extract_page, urls))
+
+
 def research_topic(topic: str) -> str:
     """Research a topic and return a Markdown report with source links."""
     cleaned_topic = validate_topic(topic)
@@ -153,9 +171,7 @@ def research_topic(topic: str) -> str:
     if not results:
         raise RuntimeError("No search results found.")
 
-    sources = []
-    snippet_only_sources = []
-
+    candidates = []
     for result in results:
         url = result.get("url", "").strip()
         if not url:
@@ -167,13 +183,13 @@ def research_topic(topic: str) -> str:
 
         title = result.get("title", "").strip() or url
         snippet = result.get("snippet", "").strip()
+        candidates.append((title, url, snippet))
 
-        try:
-            page_text = extract_page_text(url).strip()
-        except Exception as error:
-            logger.warning("Could not extract %s: %s", url, error)
-            page_text = ""
+    extracted_texts = _extract_pages_concurrently([url for _, url, _ in candidates])
 
+    sources = []
+    snippet_only_sources = []
+    for (title, url, snippet), page_text in zip(candidates, extracted_texts):
         source_text = (page_text or snippet)[:2000]
         if not source_text:
             continue
