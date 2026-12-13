@@ -1,14 +1,14 @@
 ﻿# AI Autonomous Research & Analyst Agent
 
-A local-first Python CLI agent that decomposes a research topic into sub-queries, gathers domain-diverse web sources, extracts clean article text, and synthesizes a cited Markdown report using a local LLM (`Ollama`).
+A local-first Python CLI agent that decomposes a research topic into sub-queries, gathers domain-diverse web sources concurrently, ranks relevant article passages, and synthesizes a cited Markdown report using a local LLM (`Ollama`).
 
 ## Key Features
 
-- **Multi-step query planning:** Expands a topic into focused follow-up search queries to cover mechanisms, applications, and limitations.
-- **Domain-diverse retrieval & URL hygiene:** Filters unverified/ad links, skips broken relative proxy URLs, and deduplicates results by domain.
-- **Clean article extraction:** Prefers `<article>` / `<main>` paragraph blocks over navigation/banners and falls back to search snippets when pages block scraping (`403`), logging any gaps under `## Limitations`.
-- **Citation & grounding checks:** Validates required report sections (`Summary`, `Key findings`, `Conclusion`), verifies `[n]` citation indices, and flags claims with zero content-word overlap against their cited source.
-- **Local-first & reproducible:** Runs on `Ollama` (`qwen3:1.7b`) with zero paid API keys and includes an automated multi-topic evaluation script (`research_agent.eval`).
+- **Multi-step query planning:** Expands a topic into focused keyword sub-queries to cover mechanisms, applications, and limitations.
+- **Concurrent retrieval & URL hygiene:** Fetches candidate pages in parallel (`ThreadPoolExecutor`), filters unverified/ad links and broken relative proxy URLs, and deduplicates results by domain.
+- **Passage ranking & clean extraction:** Extracts `<article>` / `<main>` paragraphs (stripping scraped footnotes), ranks ~450-character chunks by query relevance, and falls back to search snippets when pages block scraping (`403`).
+- **Citation & grounding checks:** Validates required report sections (`Summary`, `Key findings`, `Conclusion`), verifies `[n]` citation indices, flags low keyword-overlap claims, and supports an optional `--verify` LLM audit pass.
+- **Local-first & reproducible:** Runs on `Ollama` (`qwen3:1.7b` default, configurable via `--model`) with zero paid API keys and includes an automated multi-topic benchmark (`research_agent.eval`).
 
 ## Architecture
 
@@ -16,9 +16,9 @@ A local-first Python CLI agent that decomposes a research topic into sub-queries
 flowchart LR
     A["Topic (CLI / Prompt)"] --> B["Sub-Query Planner (Ollama)"]
     B --> C["Web Search (ddgs) + Domain Dedup"]
-    C --> D["Page Extraction (httpx + BeautifulSoup)"]
-    D --> E["Report Synthesis (Ollama qwen3:1.7b)"]
-    E --> F["Citation & Overlap Validation"]
+    C --> D["Concurrent Extraction + Passage Ranking"]
+    D --> E["Report Synthesis (Ollama)"]
+    E --> F["Citation, Overlap & --verify Checks"]
     F --> G["Markdown Report (reports/)"]
 ~~~
 
@@ -41,10 +41,10 @@ Run a research query (or omit the topic to be prompted interactively):
 uv run research-agent "quantum computing"
 ~~~
 
-Optional CLI flags:
+Optional CLI flags (`--max-results`, `--model`, `--verify`, `--output`):
 
 ~~~powershell
-uv run research-agent "electric vehicle battery recycling" --max-results 4 --output reports\ev-batteries.md
+uv run research-agent "electric vehicle battery recycling" --max-results 4 --model qwen3:1.7b --verify --output reports\ev-batteries.md
 ~~~
 
 Run tests or the multi-topic evaluation benchmark:
@@ -64,5 +64,6 @@ uv run python -m research_agent.eval
 
 ## Environment Variables
 
+- `RESEARCH_AGENT_MODEL` (default: `qwen3:1.7b`)
 - `RESEARCH_AGENT_SEARCH_MAX_RESULTS` (default: `5`)
 - `RESEARCH_AGENT_PAGE_FETCH_TIMEOUT_SECONDS` (default: `10`)
