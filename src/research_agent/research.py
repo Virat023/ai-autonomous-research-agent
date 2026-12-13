@@ -285,8 +285,13 @@ def research_topic(topic: str, verify: bool = False) -> str:
     if not citation_numbers:
         raise RuntimeError(f"The model response did not include source citations. Response: {findings}")
 
-    if any(number < 1 or number > len(sources) for number in citation_numbers):
-        raise RuntimeError("The model response cited an unknown source.")
+    invalid_citations = sorted({n for n in citation_numbers if n < 1 or n > len(sources)})
+    if invalid_citations:
+        for bad_num in invalid_citations:
+            findings = re.sub(rf"\s*\[{bad_num}\]", "", findings)
+        remaining = [int(n) for n in re.findall(r"\[(\d+)\]", findings)]
+        if not remaining:
+            raise RuntimeError("The model response cited an unknown source.")
 
     unsupported_citations = find_unsupported_citations(findings, sources)
     for warning in unsupported_citations:
@@ -330,6 +335,7 @@ def research_topic(topic: str, verify: bool = False) -> str:
         f"## Sources\n\n{source_list}"
         f"{limitations}"
     )
+
 
 
 

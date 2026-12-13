@@ -103,3 +103,37 @@ def test_research_topic_verify_flags_unsupported_claims(monkeypatch):
 
     assert "LLM verification flagged potentially unsupported claims" in report
     assert "Claimed 99% efficiency is not supported by the source." in report
+
+
+def test_research_topic_strips_out_of_range_citations_when_valid_ones_exist(monkeypatch):
+    monkeypatch.setattr(research, "plan_subqueries", lambda topic: [topic])
+    monkeypatch.setattr(
+        research,
+        "search_web",
+        lambda query, max_results: [
+            {
+                "title": "Book history",
+                "url": "https://example.com/books",
+                "snippet": "Books record and share human knowledge.",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        research,
+        "extract_page_text",
+        lambda url: "Books record and share human knowledge.",
+    )
+    monkeypatch.setattr(
+        research,
+        "generate_response",
+        lambda prompt: (
+            "## Summary\nBooks record and share human knowledge [1][4].\n\n"
+            "## Key findings\n- Books preserve knowledge across generations [1].\n\n"
+            "## Conclusion\nBooks remain vital for sharing knowledge [1]."
+        ),
+    )
+
+    report = research.research_topic("books")
+
+    assert "[4]" not in report
+    assert "[1]" in report
