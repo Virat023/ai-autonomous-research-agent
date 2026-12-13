@@ -78,3 +78,19 @@ def test_main_sets_model_env_var(monkeypatch, tmp_path):
 
     import os
     assert os.environ["RESEARCH_AGENT_MODEL"] == "qwen3:4b"
+
+
+def test_main_passes_verify_flag(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_research(topic, verify=False):
+        captured["verify"] = verify
+        return "# Research Report: solar energy\n\nA finding [1]."
+
+    monkeypatch.setattr(cli, "configure_logging", lambda: None)
+    monkeypatch.setattr(cli, "research_topic", fake_research)
+    monkeypatch.setattr(cli, "REPORTS_DIR", tmp_path)
+
+    cli.main(["--verify", "solar", "energy"])
+
+    assert captured["verify"] is True

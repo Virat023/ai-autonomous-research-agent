@@ -52,6 +52,11 @@ def main(argv: list[str] | None = None) -> None:
         help="Local Ollama model name (defaults to RESEARCH_AGENT_MODEL or qwen3:1.7b).",
     )
     parser.add_argument(
+        "--verify",
+        action="store_true",
+        help="Run an extra LLM verification pass to check claims against sources.",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=None,
@@ -77,7 +82,7 @@ def main(argv: list[str] | None = None) -> None:
         topic = input("Enter a research topic: ")
 
     try:
-        report = research_topic(topic)
+        report = research_topic(topic, verify=True) if args.verify else research_topic(topic)
     except ValueError as error:
         print(f"Error: {error}")
         return
