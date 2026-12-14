@@ -92,7 +92,8 @@ class NanoVLLMProvider(LLMProvider):
         if not isinstance(raw_content, str):
             raise RuntimeError("nano-vLLM server returned non-text message content.")
 
-        answer = strip_thinking_tags(raw_content)
+        cleaned_raw = raw_content.replace("<|im_end|>", "").replace("<|endoftext|>", "")
+        answer = strip_thinking_tags(cleaned_raw)
         if not answer:
             raise RuntimeError("The language model returned an empty response.")
         return answer

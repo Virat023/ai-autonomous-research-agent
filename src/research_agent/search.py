@@ -21,33 +21,48 @@ def search_web(query: str, max_results: int = 5) -> list[dict[str, str]]:
     if not cleaned_query:
         raise ValueError("Search query cannot be blank.")
 
-    results = DDGS().text(cleaned_query, max_results=max_results)
     cleaned_results = []
     seen_domains = set()
 
-    for result in results:
-        url = str(result.get("href") or "").strip()
-        parsed = urlsplit(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            continue
+    for backend_name in ("yahoo,wikipedia,startpage", "yahoo", "auto"):
+        try:
+            fetched = DDGS(timeout=15).text(
+                cleaned_query,
+                max_results=max_results,
+                backend=backend_name,
+            )
+            results = list(fetched) if fetched else []
+        except TypeError:
+            results = list(DDGS().text(cleaned_query, max_results=max_results))
+        except Exception:
+            results = []
 
-        domain = _normalize_domain(parsed.netloc)
-        if _is_unverified_url(url, domain) or domain in seen_domains:
-            continue
-        seen_domains.add(domain)
+        for result in results:
+            url = str(result.get("href") or "").strip()
+            parsed = urlsplit(url)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                continue
 
-        title = " ".join(str(result.get("title") or "").split())
-        if not title or len(title) > 120:
-            title = domain or url
+            domain = _normalize_domain(parsed.netloc)
+            if _is_unverified_url(url, domain) or domain in seen_domains:
+                continue
+            seen_domains.add(domain)
 
-        snippet = " ".join(str(result.get("body") or "").split())
+            title = " ".join(str(result.get("title") or "").split())
+            if not title or len(title) > 120:
+                title = domain or url
 
-        cleaned_results.append(
-            {
-                "title": title,
-                "url": url,
-                "snippet": snippet,
-            }
-        )
+            snippet = " ".join(str(result.get("body") or "").split())
+
+            cleaned_results.append(
+                {
+                    "title": title,
+                    "url": url,
+                    "snippet": snippet,
+                }
+            )
+
+        if cleaned_results:
+            break
 
     return cleaned_results
