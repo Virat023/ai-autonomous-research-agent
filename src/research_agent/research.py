@@ -269,8 +269,9 @@ def research_topic(topic: str, verify: bool = False) -> str:
         "sentence in ## Summary, EVERY bullet point in ## Key findings (e.g., '- Claim text [1][2].'), "
         f"and the sentence in ## Conclusion, using only numbers from 1 to {max_source_idx}. "
         "Never leave a ## Key findings bullet without a [n] marker, never save citations only for ## Conclusion, "
-        "and never write a duplicate source list inside the report body. Cite only sources whose supplied "
-        "text directly supports every claim in that line. If evidence is insufficient, say so without guessing. "
+        "and never write a duplicate source list inside the report body. Match each [n] tag strictly to "
+        "the specific source n whose title, URL, snippet, or extracted text directly supports that claim?do NOT "
+        "default to [1] for claims covered by another source [2..N]. If evidence is insufficient, say so without guessing. "
         "Do not count sources or mention omitted results.\n\n"
         f"Sources:\n{source_material}"
     )
