@@ -158,14 +158,23 @@ def verify_claims_with_llm(findings: str, source_material: str) -> list[str]:
         logger.warning("LLM verification pass failed: %s", error)
         return []
 
-    if verdict.upper().startswith("SUPPORTED"):
+    normalized_verdict = verdict.strip("*# \t\r\n").upper()
+    if normalized_verdict == "SUPPORTED" or normalized_verdict.startswith("SUPPORTED:"):
         return []
 
     issues = []
     for line in verdict.splitlines():
-        cleaned = line.lstrip("-* ").strip()
-        if cleaned and not cleaned.startswith("#"):
-            issues.append(cleaned)
+        cleaned = line.lstrip("-*• \t").strip()
+        if not cleaned or cleaned.startswith("#"):
+            continue
+
+        stripped_prefix = cleaned.lstrip("*").strip().lower()
+        if stripped_prefix.startswith("supported") or stripped_prefix.startswith(
+            "all claims are directly supported"
+        ):
+            continue
+
+        issues.append(cleaned)
     return issues
 
 
